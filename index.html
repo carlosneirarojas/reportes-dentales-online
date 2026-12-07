@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#4F46E5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Reportes Dentales">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <title>Reportes Dentales Online</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css?v=online-1">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        (function() {
+            try {
+                var s = localStorage.getItem('dental_theme');
+                var p = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                if (s === 'dark' || (!s && p)) {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
+</head>
+<body>
+    <!-- PANTALLA DE INICIO DE SESIÓN (ACCESO PRIVADO) -->
+    <div id="auth-overlay" class="auth-overlay no-print">
+        <div class="auth-card">
+            <div class="auth-header">
+                <div class="auth-logo-badge">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C7.58 2 4 5.58 4 10c0 4.42 8 12 8 12s8-7.58 8-12c0-4.42-3.58-8-8-8z"></path><path d="M12 10V6"></path><path d="M8 10h8"></path></svg>
+                </div>
+                <h1 id="auth-app-title">Reportes Dentales Online</h1>
+                <p id="auth-app-subtitle">Acceso privado autorizado · By Carlos Neira Rojas</p>
+            </div>
+
+            <form id="login-form" class="auth-form">
+                <div id="login-error" class="auth-error hidden"></div>
+                <div class="form-group">
+                    <label for="login-email">Correo electrónico</label>
+                    <input type="email" id="login-email" placeholder="ejemplo@correo.com" autocomplete="username" required>
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Contraseña</label>
+                    <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password" required>
+                </div>
+                <button type="submit" id="btn-login-submit" class="btn btn-primary" style="width: 100%; margin-top: 0.25rem;">
+                    Ingresar al Sistema
+                </button>
+            </form>
+
+            <div id="auth-demo-box" class="auth-demo-box hidden">
+                <strong>🧪 Modo Vista Previa Local (sin Supabase aún)</strong><br>
+                Usa tu cuenta de Administrador de prueba para explorar y crear doctoras:<br>
+                Correo: <code>admin@dental.pe</code> · Clave: <code>admin123</code><br>
+                <span style="font-size: 0.78rem; opacity: 0.85;">(Conecta Supabase en <code>config.js</code> para habilitar la nube real)</span>
+            </div>
+
+            <p class="auth-footer-note">
+                🔒 Acceso exclusivo por invitación del administrador.<br>
+                Tus pacientes y reportes son 100% privados en tu cuenta.
+            </p>
+        </div>
+    </div>
+
+    <div id="app-container" class="no-print hidden">
+        <div id="cloud-mode-banner" class="cloud-mode-banner hidden">
+            <span>🧪 <strong>Modo Vista Previa Local:</strong> Puedes probar usuarios y el Panel Admin aquí. Para guardar en la nube y compartir en tablets, pega tus claves de Supabase en <code>config.js</code> (ver <code>GUIA_PUBLICACION.md</code>).</span>
+        </div>
+
+        <header class="app-header">
+            <div class="header-top-row">
+                <div class="logo">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C7.58 2 4 5.58 4 10c0 4.42 8 12 8 12s8-7.58 8-12c0-4.42-3.58-8-8-8z"></path><path d="M12 10V6"></path><path d="M8 10h8"></path></svg>
+                    <div>
+                        <h1 id="app-brand-title">Reportes Dentales Online</h1>
+                        <span id="app-brand-author" style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">By Carlos Neira Rojas</span>
+                    </div>
+                </div>
+                <div class="user-session-bar">
+                    <span id="sync-status-pill" class="sync-status-pill synced" title="Estado de respaldo de tus datos">☁️ Guardado</span>
+                    <span id="header-user-badge" class="user-badge-pill">🩺 Usuario</span>
+                    <button id="theme-toggle" class="theme-toggle-btn" type="button" title="Alternar Modo Oscuro / Claro" aria-label="Cambiar tema">
+                        <span class="theme-toggle-icon">🌙</span>
+                        <span class="theme-toggle-text">Modo Oscuro</span>
+                    </button>
+                    <button id="btn-logout" class="btn-logout" type="button" title="Cerrar sesión">Salir</button>
+                </div>
+            </div>
+            <div class="header-nav-wrapper" style="width: 100%;">
+                <nav class="tabs">
+                    <button class="tab-btn active" data-target="tab-config">1. Configuración</button>
+                    <button class="tab-btn" data-target="tab-record">2. Registro</button>
+                    <button class="tab-btn" data-target="tab-report">3. Reportes</button>
+                    <button class="tab-btn" data-target="tab-shifts">4. Control de Turnos</button>
+                    <button class="tab-btn" data-target="tab-analytics">5. Analíticas</button>
+                    <button id="tab-btn-admin" class="tab-btn admin-tab-btn hidden" data-target="tab-admin">6. 👑 Admin</button>
+                </nav>
+            </div>
+        </header>
+
+        <main class="content">
+            <!-- TAB CONFIG -->
+            <section id="tab-config" class="tab-pane active fade-in">
+                <div class="card glass">
+                    <h2>Configuración del Reporte</h2>
+                    <p class="subtitle">Estos datos encabezarán los reportes impresos.</p>
+                    
+                    <form id="config-form" class="form-grid">
+                        <div class="form-group">
+                            <label for="doctorTitle">Trato Profesional (para firmas)</label>
+                            <select id="doctorTitle">
+                                <option value="Doctor">Doctor (Dr.)</option>
+                                <option value="Doctora">Doctora (Dra.)</option>
+                                <option value="Odontólogo(a)">Odontólogo(a)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="doctorName">Nombre del Profesional</label>
+                            <input type="text" id="doctorName" placeholder="Ej. Dra. María López" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="clinicName">Nombre del Centro Dental</label>
+                            <input type="text" id="clinicName" placeholder="Ej. Clínica Dental Sonrisa" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="officeNumber">Número de Consultorio</label>
+                            <input type="text" id="officeNumber" placeholder="Ej. Consultorio 3" required>
+                        </div>
+                        <div class="form-group full-width">
+                            <label>Color de Personalización</label>
+                            <div id="accent-color-picker" class="accent-color-picker">
+                                <button type="button" class="accent-swatch active" data-color="#4F46E5" data-hover="#4338CA" style="background:#4F46E5;" title="Índigo Clásico"></button>
+                                <button type="button" class="accent-swatch" data-color="#0D9488" data-hover="#0F766E" style="background:#0D9488;" title="Turquesa Clínico"></button>
+                                <button type="button" class="accent-swatch" data-color="#DB2777" data-hover="#BE185D" style="background:#DB2777;" title="Rosa Profesional"></button>
+                                <button type="button" class="accent-swatch" data-color="#7C3AED" data-hover="#6D28D9" style="background:#7C3AED;" title="Violeta"></button>
+                                <button type="button" class="accent-swatch" data-color="#2563EB" data-hover="#1D4ED8" style="background:#2563EB;" title="Azul Zafiro"></button>
+                                <button type="button" class="accent-swatch" data-color="#059669" data-hover="#047857" style="background:#059669;" title="Esmeralda"></button>
+                            </div>
+                        </div>
+                        <div class="form-actions full-width">
+                            <button type="submit" class="btn btn-primary">Guardar Configuración</button>
+                        </div>
+                    </form>
+
+                    <hr class="divider">
+                    <h3>Tipos de Tratamientos</h3>
+                    <p class="subtitle">Administra los tratamientos que aparecerán en el menú desplegable del registro.</p>
+                    
+                    <div class="treatments-manager">
+                        <div class="add-treatment-form">
+                            <input type="text" id="newTreatmentInput" placeholder="Ej. Implante Dental">
+                            <button type="button" id="btn-add-treatment" class="btn btn-secondary">Agregar</button>
+                        </div>
+                        <ul id="config-treatments-list" class="treatments-list">
+                            <!-- Injected by JS -->
+                        </ul>
+                    </div>
+
+                    <hr class="divider">
+                    <h3>Mantenimiento y Seguridad</h3>
+                    <p class="subtitle">Gestiona copias de seguridad de tus datos para evitar pérdidas si borras el historial del navegador.</p>
+                    
+                    <div id="backup-info-alert" class="alert alert-warning">
+                        <strong>☁️ Protección en la Nube:</strong> Cuando la app está conectada a la nube, todos tus registros se sincronizan automáticamente en tu cuenta. <strong>Aunque borres el caché o cambies de tablet, tus datos seguirán seguros</strong> al iniciar sesión. También puedes descargar o compartir una copia manual aquí abajo.
+                    </div>
+
+                    <div class="backup-actions">
+                        <button type="button" id="btn-share-backup" class="btn btn-primary">
+                            📤 Compartir Respaldo (WhatsApp / Drive)
+                        </button>
+                        <button type="button" id="btn-export-data" class="btn btn-accent">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                            Descargar Copia (.json)
+                        </button>
+                        
+                        <div class="import-wrapper">
+                            <input type="file" id="import-file-input" accept=".json" class="hidden">
+                            <button type="button" id="btn-import-data" class="btn btn-secondary">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                                Importar Copia de Seguridad
+                            </button>
+                        </div>
+                    </div>
+
+                    <hr class="divider">
+                    <h3>Seguridad de tu Cuenta</h3>
+                    <p class="subtitle">Cambia tu contraseña de acceso cuando lo desees.</p>
+                    <form id="change-password-form" class="form-grid" style="max-width: 680px;">
+                        <div class="form-group">
+                            <label for="newAccountPassword">Nueva contraseña (mín. 6 caracteres)</label>
+                            <input type="password" id="newAccountPassword" minlength="6" placeholder="••••••••" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="confirmAccountPassword">Confirmar nueva contraseña</label>
+                            <input type="password" id="confirmAccountPassword" minlength="6" placeholder="••••••••" required>
+                        </div>
+                        <div class="form-actions full-width" style="justify-content: flex-start; margin-top: 0;">
+                            <button type="submit" class="btn btn-secondary">🔑 Actualizar Contraseña</button>
+                        </div>
+                    </form>
+
+                    <div id="file-system-api-unsupported" style="display: none; margin-top: 1.5rem;" class="alert alert-warning">
+                        <strong>Lo siento:</strong> Tu navegador no soporta la función de Auto-Guardado Automático. Te recomendamos usar <strong>Chrome o Edge</strong> actualizado para usar esta función.
+                    </div>
+
+                    <div id="auto-save-section" style="margin-top: 1.5rem; padding: 1.5rem; background: rgba(255,255,255,0.5); border-radius: var(--radius-md); border: 1px dashed #cbd5e1;">
+                        <h4 style="margin-top: 0; display: flex; align-items: center; gap: 8px;">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                            Sincronización Automática Inteligente
+                        </h4>
+                        <p class="subtitle" style="margin-bottom: 1rem;">Crea un vínculo directo con un archivo en tu computadora. Cada cambio se guardará en silencio dentro de ese archivo.</p>
+                        
+                        <div id="auto-save-inactive">
+                            <button type="button" id="btn-setup-autosave" class="btn btn-secondary">
+                                🔗 Vincular Archivo de Auto-Guardado
+                            </button>
+                            <span style="font-size: 0.85rem; color: #64748b; margin-left: 10px;">(Selecciona un archivo .json en tus documentos)</span>
+                        </div>
+                        
+                        <div id="auto-save-active" style="display: none;">
+                            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 0.5rem;">
+                                <div style="width: 12px; height: 12px; border-radius: 50%; background-color: #22c55e; box-shadow: 0 0 8px rgba(34, 197, 94, 0.5);"></div>
+                                <span style="font-weight: 600; color: #15803d;">Sincronización Activa</span>
+                            </div>
+                            <p style="font-size: 0.85rem; color: #475569;" id="auto-save-path">Archivo: datos_dentales.json</p>
+                            <button type="button" id="btn-stop-autosave" class="btn btn-danger btn-sm" style="margin-top: 0.5rem; padding: 0.3rem 0.6rem; font-size: 0.8rem;">
+                                Desvincular Archivo
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB REGISTRO -->
+            <section id="tab-record" class="tab-pane fade-in hidden">
+                <div class="layout-grid">
+                    <div class="card glass">
+                        <h2>Registro Diario de Actividad</h2>
+                        <form id="record-form" class="form-grid">
+                            <div class="form-group">
+                                <label for="recordDate">Fecha</label>
+                                <input type="date" id="recordDate" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="patientName">Nombre del Paciente</label>
+                                <input type="text" id="patientName" placeholder="Ej. María Gómez" required>
+                            </div>
+                            <!-- Selector de Tratamiento Individual -->
+                            <div class="treatment-selector-container full-width">
+                                <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; color: var(--primary);">Agregar Tratamiento</h3>
+                                <div class="treatment-selector-fields">
+                                    <div class="form-group treatment-select-group">
+                                        <label for="treatment">Tratamiento</label>
+                                        <select id="treatment">
+                                            <!-- Inyectado por JS -->
+                                        </select>
+                                    </div>
+                                    <div class="form-group treatment-qty-group">
+                                        <label for="quantity">Cantidad</label>
+                                        <input type="number" id="quantity" min="1" step="1" value="1">
+                                    </div>
+                                    <div class="form-group treatment-amount-group">
+                                        <label for="treatment-amount">Precio Unitario (S/)</label>
+                                        <input type="number" id="treatment-amount" step="0.10" min="0" placeholder="0.00">
+                                        <small id="treatment-subtotal-hint" style="font-size: 0.8rem; color: var(--primary); font-weight: 600; min-height: 1.2rem; display: block; margin-top: 2px;"></small>
+                                    </div>
+                                    <div class="form-group treatment-discharge-group">
+                                        <label>¿Dar de Alta?</label>
+                                        <div style="display: flex; align-items: center; height: 46px;">
+                                            <label class="checkbox-container" style="margin: 0; white-space: nowrap;">
+                                                <input type="checkbox" id="isDischarge">
+                                                <span>Alta Curaciones 🎓</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="form-group btn-add-wrapper treatment-btn-group">
+                                        <button type="button" id="btn-add-temp-treatment" class="btn btn-secondary btn-add-treatment-action">
+                                            ＋ Añadir a la Lista
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Lista Temporal de Tratamientos Agregados -->
+                            <div class="temp-treatments-container full-width hidden" id="temp-treatments-section">
+                                <h4 style="font-size: 0.95rem; margin-bottom: 0.5rem; color: var(--text-main);">Tratamientos en la sesión actual:</h4>
+                                <div class="table-responsive" style="border: 1px solid var(--border-color); border-radius: var(--radius-md); background: #f8fafc; max-height: 180px; overflow-y: auto;">
+                                    <table class="temp-treatments-table" id="temp-treatments-table" style="margin-top: 0; font-size: 0.85rem;">
+                                        <thead style="position: sticky; top: 0; z-index: 1;">
+                                            <tr>
+                                                <th>Tratamiento</th>
+                                                <th class="text-center" style="width: 65px;">Cant.</th>
+                                                <th class="text-right" style="width: 125px;">Monto</th>
+                                                <th class="text-center" style="width: 75px;">Alta</th>
+                                                <th style="width: 70px;"></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <!-- Inyectado dinámicamente por JS -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="amount">Monto Total General (S/)</label>
+                                <input type="number" id="amount" step="0.10" min="0" placeholder="0.00" readonly style="background: #F1F5F9; font-weight: bold; color: var(--primary);">
+                            </div>
+                            <div class="form-group">
+                                <select id="paymentMethod" required>
+                                    <option value="Efectivo">Efectivo 💵</option>
+                                    <option value="Yape">Yape / Plin 📱</option>
+                                    <option value="Mixto">Mixto 🌓 (Efectivo + Yape)</option>
+                                    <option value="Ninguno">Ninguno / Sin Costo 🆓</option>
+                                </select>
+                            </div>
+                            <!-- Mixed Payment Fields (Hidden by default) -->
+                            <div id="mixed-payment-section" class="form-grid hidden full-width" style="grid-template-columns: 1fr 1fr; gap: 1rem; border: 1px dashed var(--primary-light); padding: 1rem; border-radius: var(--radius-md); background: rgba(var(--primary-rgb), 0.05); margin-bottom: 1rem;">
+                                <div class="form-group">
+                                    <label for="amountCash">Monto Efectivo (S/)</label>
+                                    <input type="number" id="amountCash" step="0.10" min="0" placeholder="0.00">
+                                </div>
+                                <div class="form-group">
+                                    <label for="amountDigital">Monto Yape / Plin (S/)</label>
+                                    <input type="number" id="amountDigital" step="0.10" min="0" placeholder="0.00">
+                                </div>
+                            </div>
+                            <div class="form-actions full-width">
+                                <button type="submit" class="btn btn-primary">Registrar Tratamiento</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="card glass recent-records">
+                        <div class="recent-records-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 1.25rem;">
+                            <h3 id="recent-table-title" style="margin: 0;">Registros del Día</h3>
+                            <div id="recent-live-totals" class="live-totals-pills">
+                                <div class="live-pill live-cash" title="Ingresos en Efectivo en esta fecha">
+                                    <span class="live-pill-label">💵 Efectivo:</span>
+                                    <span class="live-pill-val" id="recent-live-cash">S/ 0.00</span>
+                                </div>
+                                <div class="live-pill live-yape" title="Ingresos por Yape / Plin en esta fecha">
+                                    <span class="live-pill-label">📱 Yape:</span>
+                                    <span class="live-pill-val" id="recent-live-yape">S/ 0.00</span>
+                                </div>
+                                <div class="live-pill live-total" title="Ingreso Total en esta fecha">
+                                    <span class="live-pill-label">💰 Total:</span>
+                                    <span class="live-pill-val" id="recent-live-total">S/ 0.00</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table id="recent-table">
+                                <thead>
+                                    <tr>
+                                        <th>Paciente</th>
+                                        <th>Tratamiento</th>
+                                        <th class="text-center">Cant.</th>
+                                        <th>Monto</th>
+                                        <th>Pago</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- Dynamic rows -->
+                                    <tr class="empty-row"><td colspan="6">No hay registros hoy.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB REPORTE -->
+            <section id="tab-report" class="tab-pane fade-in hidden">
+                <div class="card glass">
+                    <div class="report-header">
+                        <h2>Generador de Reporte</h2>
+                        <div class="report-header-actions" style="display: flex; gap: 10px; flex-wrap: wrap;">
+                            <button id="btn-print" class="btn btn-accent">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                                Imprimir Reporte
+                            </button>
+                            <button id="btn-print-summary" class="btn btn-primary">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                                Imprimir Formato Resumen
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="date-filter form-grid">
+                        <div class="form-group">
+                            <label for="filterStartDate">Fecha Inicio</label>
+                            <input type="date" id="filterStartDate">
+                        </div>
+                        <div class="form-group">
+                            <label for="filterEndDate">Fecha Fin</label>
+                            <input type="date" id="filterEndDate">
+                        </div>
+                        <div class="form-actions filter-actions">
+                            <button id="btn-generate-report" class="btn btn-secondary">Generar Vista Previa</button>
+                        </div>
+                    </div>
+
+                    <div class="preview-container mt-6">
+                        <div class="preview-grid hidden" id="report-preview-content">
+                            <div class="stat-card">
+                                <h4>Total Producción</h4>
+                                <div class="stat-value" id="preview-total-treatments">0</div>
+                                <div class="stat-label">Tratamientos</div>
+                            </div>
+                            <div class="stat-card">
+                                <h4>Total Efectivo</h4>
+                                <div class="stat-value text-green" id="preview-total-cash">S/ 0.00</div>
+                            </div>
+                            <div class="stat-card">
+                                <h4>Total Yape</h4>
+                                <div class="stat-value text-purple" id="preview-total-yape">S/ 0.00</div>
+                            </div>
+                            <div class="stat-card">
+                                <h4>Total Altas Periodo</h4>
+                                <div class="stat-value text-secondary" id="preview-total-altas">0</div>
+                                <div class="stat-label">Altas M.</div>
+                                <button id="btn-show-altas-history" class="btn btn-secondary btn-sm mt-3" style="font-size: 0.75rem;">📋 Ver Historial Completo</button>
+                            </div>
+                            <div class="stat-card highlight">
+                                <h4>Ingreso Total General</h4>
+                                <div class="stat-value" id="preview-total-all">S/ 0.00</div>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive mt-6 hidden" id="report-preview-table-container">
+                            <h3>Resumen de Tratamientos</h3>
+                            <table class="report-table" id="preview-treatments-table">
+                                <thead>
+                                    <tr>
+                                        <th>Tratamiento</th>
+                                        <th>Cantidad</th>
+                                        <th>Ingreso Generado</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="report-preview-empty" class="empty-state">
+                            Seleccione un rango de fechas para generar el reporte de producción.
+                        </div>
+
+                        <!-- Full Altas History (Hidden by default) -->
+                        <div id="altas-history-section" class="mt-8 hidden">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                                <h3>Historial Completo de Altas en Curaciones</h3>
+                                <button id="btn-close-altas-history" class="btn btn-sm btn-secondary">Cerrar Historial</button>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="report-table" id="altas-history-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Fecha</th>
+                                            <th>Paciente</th>
+                                            <th>Tratamiento Relacionado</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <!-- Dynamic content -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB SHIFTS -->
+            <section id="tab-shifts" class="tab-pane hidden fade-in">
+                <div class="layout-grid">
+                    <div class="card glass">
+                        <h2>Programación por Rango</h2>
+                        <p class="subtitle">Agendar turnos masivamente.</p>
+                        
+                        <form id="bulk-shift-form">
+                            <div class="compact-grid">
+                                <div class="form-group">
+                                    <label for="bulkStartDate">Fecha Inicio</label>
+                                    <input type="date" id="bulkStartDate" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="bulkEndDate">Fecha Fin</label>
+                                    <input type="date" id="bulkEndDate" required>
+                                </div>
+                            </div>
+                            
+                            <div class="form-group mt-4">
+                                <label style="margin-bottom: 8px; display: block;">Días de la Semana</label>
+                                <div class="day-selector">
+                                    <label class="day-checkbox">
+                                        <input type="checkbox" name="days" value="1" checked>
+                                        <span>Lun</span>
+                                    </label>
+                                    <label class="day-checkbox">
+                                        <input type="checkbox" name="days" value="2" checked>
+                                        <span>Mar</span>
+                                    </label>
+                                    <label class="day-checkbox">
+                                        <input type="checkbox" name="days" value="3" checked>
+                                        <span>Mié</span>
+                                    </label>
+                                    <label class="day-checkbox">
+                                        <input type="checkbox" name="days" value="4" checked>
+                                        <span>Jue</span>
+                                    </label>
+                                    <label class="day-checkbox">
+                                        <input type="checkbox" name="days" value="5" checked>
+                                        <span>Vie</span>
+                                    </label>
+                                    <label class="day-checkbox">
+                                        <input type="checkbox" name="days" value="6">
+                                        <span>Sáb</span>
+                                    </label>
+                                    <label class="day-checkbox">
+                                        <input type="checkbox" name="days" value="0">
+                                        <span>Dom</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="compact-grid mt-4">
+                                <div class="form-group">
+                                    <label for="bulkStart">Hora Inicio</label>
+                                    <input type="time" id="bulkStart" value="08:00" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="bulkEnd">Hora Fin</label>
+                                    <input type="time" id="bulkEnd" value="14:00" required>
+                                </div>
+                            </div>
+                            
+                            <div class="form-actions mt-6">
+                                <button type="submit" class="btn btn-primary btn-lg" style="width: 100%; justify-content: center; height: 50px;">
+                                    Generar Programación de Turnos
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="card glass">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                            <h2 style="margin: 0;">Calendario de Turnos</h2>
+                            <div style="display: flex; gap: 5px;">
+                                <button id="btn-prev-month" class="btn btn-sm btn-secondary">&lt;</button>
+                                <button id="btn-next-month" class="btn btn-sm btn-secondary">&gt;</button>
+                            </div>
+                        </div>
+                        <h3 id="calendar-month-year" style="text-align: center; color: var(--primary);">Mes Año</h3>
+                        
+                        <div class="calendar-wrapper">
+                            <div class="calendar-header">
+                                <div>Dom</div><div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div>
+                            </div>
+                            <div id="calendar-grid" class="calendar-grid">
+                                <!-- Days injected by JS -->
+                            </div>
+                        </div>
+
+                        <div class="mt-4" style="display: flex; gap: 15px; font-size: 0.8rem; justify-content: center;">
+                            <div style="display: flex; align-items: center; gap: 5px;">
+                                <div style="width: 12px; height: 12px; border-radius: 2px; background: var(--primary);"></div>
+                                <span>Turno Ocupado</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 5px;">
+                                <div style="width: 12px; height: 12px; border-radius: 2px; border: 1px solid var(--border-color);"></div>
+                                <span>Día Libre</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card glass mt-6">
+                    <h3>Turnos del Ciclo Actual</h3>
+                    <div class="table-responsive">
+                        <table id="shifts-active-table" class="report-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Fecha</th>
+                                    <th>Ingreso</th>
+                                    <th>Salida</th>
+                                    <th>Estado</th>
+                                    <th class="text-right">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card glass mt-6">
+                    <h3>Historial de Ciclos Pagados</h3>
+                    <div class="table-responsive">
+                        <table id="cycles-history-table" class="report-table">
+                            <thead>
+                                <tr>
+                                    <th>Ciclo ID</th>
+                                    <th>Inicio</th>
+                                    <th>Cierre / Pago</th>
+                                    <th>Total Turnos</th>
+                                    <th>Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        <!-- TAB ANALYTICS -->
+            <section id="tab-analytics" class="tab-pane hidden fade-in">
+                <div class="card glass">
+                    <h2>Comparativa de Períodos</h2>
+                    <p class="subtitle">Agrega diferentes rangos de fechas para comparar el desempeño de la clínica.</p>
+                    
+                    <div id="analytics-periods-container" class="analytics-periods-grid">
+                        <!-- Periods will be injected here -->
+                    </div>
+                    
+                    <div class="form-actions mt-4" style="justify-content: flex-start; gap: 10px; flex-wrap: wrap;">
+                        <button type="button" id="btn-add-period" class="btn btn-secondary btn-sm">+ Agregar Período</button>
+                        <button type="button" id="btn-generate-analytics" class="btn btn-primary btn-sm">Generar Gráficas y Resumen</button>
+                        <button type="button" id="btn-print-analytics-summary" class="btn btn-accent btn-sm">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                            Imprimir Reporte Comparativo
+                        </button>
+                    </div>
+                </div>
+
+                <div id="analytics-charts-container" class="hidden mt-6">
+                    <!-- Resumen Comparativo de Indicadores en Pantalla -->
+                    <div class="card glass mb-6" id="analytics-summary-table-card" style="margin-bottom: 2rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 10px;">
+                            <h3 style="margin: 0;">📊 Resumen Comparativo de Indicadores y Producción</h3>
+                            <button type="button" class="btn btn-accent btn-sm" id="btn-print-analytics-summary-top">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                                Imprimir Este Resumen
+                            </button>
+                        </div>
+                        <div class="table-responsive" id="analytics-comparative-table-container">
+                            <!-- Dynamic Table injected by JS -->
+                        </div>
+                    </div>
+
+                    <div class="layout-grid">
+                        <div class="card glass">
+                            <h3 class="text-center">Ingresos Totales (S/)</h3>
+                            <canvas id="chart-revenue"></canvas>
+                        </div>
+                        <div class="card glass">
+                            <h3 class="text-center">Métodos de Pago</h3>
+                            <canvas id="chart-payment-methods"></canvas>
+                        </div>
+                        <div class="card glass">
+                            <h3 class="text-center">Tratamientos Realizados</h3>
+                            <canvas id="chart-volume"></canvas>
+                        </div>
+                        <div class="card glass">
+                            <h3 class="text-center">Altas en Curaciones</h3>
+                            <canvas id="chart-altas"></canvas>
+                        </div>
+                        <div class="card glass">
+                            <h3 class="text-center">Top Tratamientos Generales</h3>
+                            <canvas id="chart-top-treatments"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB ADMIN (SOLO VISIBLE PARA ADMINISTRADOR) -->
+            <section id="tab-admin" class="tab-pane fade-in hidden">
+                <div class="card glass" style="margin-bottom: 1.5rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
+                        <div>
+                            <h2 style="margin-bottom: 0.25rem;">👑 Panel de Administrador</h2>
+                            <p class="subtitle" style="margin-bottom: 0;">Crea cuentas personalizadas para doctoras/doctores, controla accesos y envía credenciales en 1 clic.</p>
+                        </div>
+                        <button type="button" id="btn-admin-refresh" class="btn btn-secondary">🔄 Actualizar Lista</button>
+                    </div>
+
+                    <div class="admin-stats-grid">
+                        <div class="admin-stat-box">
+                            <span class="label">Total de Usuarios</span>
+                            <span class="value" id="admin-stat-total">0</span>
+                        </div>
+                        <div class="admin-stat-box">
+                            <span class="label">Cuentas Activas</span>
+                            <span class="value text-green" id="admin-stat-active">0</span>
+                        </div>
+                        <div class="admin-stat-box">
+                            <span class="label">Cuentas Suspendidas</span>
+                            <span class="value" id="admin-stat-suspended" style="color: var(--red);">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="layout-grid">
+                    <!-- Crear Nuevo Usuario -->
+                    <div class="card glass">
+                        <h3>➕ Crear Nueva Cuenta</h3>
+                        <p class="subtitle">Solo tú como administrador puedes crear cuentas. Cada profesional tendrá su propio espacio 100% privado.</p>
+
+                        <form id="admin-create-user-form" class="form-grid" style="grid-template-columns: 1fr;">
+                            <div class="compact-grid">
+                                <div class="form-group">
+                                    <label for="adminNewTitle">Trato</label>
+                                    <select id="adminNewTitle">
+                                        <option value="Doctora">Doctora (Dra.)</option>
+                                        <option value="Doctor">Doctor (Dr.)</option>
+                                        <option value="Odontólogo(a)">Odontólogo(a)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="adminNewRole">Rol</label>
+                                    <select id="adminNewRole">
+                                        <option value="doctor">Doctor(a) (Usuario)</option>
+                                        <option value="admin">Administrador 👑</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="adminNewName">Nombre Completo</label>
+                                <input type="text" id="adminNewName" placeholder="Ej. Dra. María López" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="adminNewEmail">Correo Electrónico de Acceso</label>
+                                <input type="email" id="adminNewEmail" placeholder="dra.maria@correo.com" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="adminNewPassword">Contraseña Temporal (mín. 6 caracteres)</label>
+                                <div style="display: flex; gap: 0.5rem;">
+                                    <input type="text" id="adminNewPassword" minlength="6" placeholder="Ej. Dental2026!" required style="flex: 1;">
+                                    <button type="button" id="btn-generate-password" class="btn btn-secondary" style="white-space: nowrap;">🎲 Generar</button>
+                                </div>
+                            </div>
+
+                            <div class="compact-grid">
+                                <div class="form-group">
+                                    <label for="adminNewClinic">Clínica / Centro (Opcional)</label>
+                                    <input type="text" id="adminNewClinic" placeholder="Ej. Clínica Sonrisa">
+                                </div>
+                                <div class="form-group">
+                                    <label for="adminNewOffice">Consultorio (Opcional)</label>
+                                    <input type="text" id="adminNewOffice" placeholder="Ej. Consultorio 2">
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="adminNewColor">Color Personalizado Inicial</label>
+                                <select id="adminNewColor">
+                                    <option value="#4F46E5">Índigo Clásico</option>
+                                    <option value="#DB2777">Rosa Profesional</option>
+                                    <option value="#0D9488">Turquesa Clínico</option>
+                                    <option value="#7C3AED">Violeta</option>
+                                    <option value="#2563EB">Azul Zafiro</option>
+                                    <option value="#059669">Esmeralda</option>
+                                </select>
+                            </div>
+
+                            <button type="submit" id="btn-admin-create-submit" class="btn btn-primary" style="width: 100%;">
+                                ✅ Crear Cuenta de Usuario
+                            </button>
+                        </form>
+
+                        <div id="admin-credentials-box" class="credentials-result-box hidden">
+                            <strong>🎉 ¡Usuario creado con éxito!</strong>
+                            <pre id="admin-credentials-text"></pre>
+                            <button type="button" id="btn-copy-credentials" class="btn btn-primary" style="width: 100%;">
+                                📋 Copiar Mensaje de Acceso para WhatsApp
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Lista de Usuarios Registrados -->
+                    <div class="card glass">
+                        <h3>👥 Usuarios Autorizados</h3>
+                        <p class="subtitle">Puedes activar, suspender o ajustar los datos de cualquier cuenta en cualquier momento.</p>
+
+                        <div class="table-responsive">
+                            <table id="admin-users-table" class="report-table">
+                                <thead>
+                                    <tr>
+                                        <th>Profesional</th>
+                                        <th>Rol</th>
+                                        <th>Estado</th>
+                                        <th class="text-right">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td colspan="4" class="text-center">Cargando usuarios...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- PRINT ONLY SECTION -->
+    <div id="print-container" class="print-only">
+        <!-- FORMATO 1: REPORTE DETALLADO (ESTÁNDAR) -->
+        <div id="print-standard-report">
+            <div class="print-header">
+                <h1 id="print-clinic-name">CLÍNICA DENTAL</h1>
+                <h2 id="print-doctor-name">Dr. Nombre</h2>
+                <h3 id="print-office-number">Consultorio X</h3>
+            </div>
+            
+            <div class="print-title">
+                <h3>REPORTE DE PRODUCCIÓN Y TURNOS</h3>
+                <p id="print-date-range">Reporte del DD/MM/AAAA al DD/MM/AAAA</p>
+            </div>
+
+            <div class="report-section">
+                <h3 class="print-section-title">Detalle de Tratamientos Realizados</h3>
+                <table class="report-table">
+                    <thead>
+                        <tr>
+                            <th>Tratamiento</th>
+                            <th class="text-center">Cantidad</th>
+                            <th class="text-right">Monto Total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="print-treatments-table-body"></tbody>
+                </table>
+            </div>
+
+            <div id="print-altas-section" class="report-section">
+                <h3 id="print-altas-title" class="print-section-title">Pacientes con Alta en Curaciones</h3>
+                <div id="print-altas-list-container" class="print-altas-grid">
+                    <!-- Names will be listed here -->
+                </div>
+            </div>
+
+            <div class="report-section no-break">
+                <h3 class="print-section-title">Resumen de Caja</h3>
+                <table class="print-financial">
+                    <tr>
+                        <td>Ingresos en Efectivo:</td>
+                        <td class="text-right fw-bold" id="print-cash-total">S/ 0.00</td>
+                    </tr>
+                    <tr>
+                        <td>Ingresos por Yape/Plin:</td>
+                        <td class="text-right fw-bold" id="print-yape-total">S/ 0.00</td>
+                    </tr>
+                    <tr class="grand-total">
+                        <td>TOTAL GENERAL (PRODUCCIÓN):</td>
+                        <td class="text-right fw-bold" id="print-grand-total">S/ 0.00</td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="print-signatures">
+                <div class="signature-box">
+                    <div class="signature-line"></div>
+                    <p id="print-sign-label-standard">Firma del Doctor</p>
+                    <p id="print-sign-doctor-name" class="small-text"></p>
+                </div>
+                <div class="signature-box">
+                    <div class="signature-line"></div>
+                    <p>Firma de Recepción / Administración</p>
+                    <p class="small-text">Sello o Visto Bueno</p>
+                </div>
+            </div>
+            
+            <div class="print-footer">
+                <p>Reporte generado el <span id="print-generation-date"></span></p>
+            </div>
+        </div>
+
+        <!-- FORMATO 2: REPORTE RESUMIDO / INDICADORES (NUEVO FORMATO) -->
+        <div id="print-summary-report" class="hidden">
+            <div class="print-header">
+                <h1 id="print-summary-clinic-name">CLÍNICA DENTAL</h1>
+                <h2 id="print-summary-doctor-name">Dr. Nombre</h2>
+                <h3 id="print-summary-office-number">Consultorio X</h3>
+            </div>
+            
+            <div class="print-title">
+                <h3>REPORTE RESUMEN DE INDICADORES Y PRODUCCIÓN</h3>
+                <p id="print-summary-date-range">Reporte del DD/MM/AAAA al DD/MM/AAAA</p>
+            </div>
+
+            <div class="report-section summary-report-section">
+                <table class="summary-kpi-table">
+                    <tbody>
+                        <tr>
+                            <td class="kpi-label">RESTAURACIONES POR DIENTES:</td>
+                            <td class="kpi-value text-right" id="print-kpi-restauraciones">0</td>
+                        </tr>
+                        <tr>
+                            <td class="kpi-label">ALTA EN CURACIONES:</td>
+                            <td class="kpi-value text-right" id="print-kpi-altas">0</td>
+                        </tr>
+                        <tr>
+                            <td class="kpi-label">CONTROLES DE ORTODONCIA:</td>
+                            <td class="kpi-value text-right" id="print-kpi-controles-orto">0</td>
+                        </tr>
+                        <tr>
+                            <td class="kpi-label">CIRUGIAS:</td>
+                            <td class="kpi-value text-right" id="print-kpi-cirugias">0</td>
+                        </tr>
+                        <tr>
+                            <td class="kpi-label">
+                                PACIENTES NUEVOS DE ORTODONCIA:
+                                <div class="kpi-subtext">(Instalación de Brackets Superiores)</div>
+                                <div class="kpi-subtext" id="print-kpi-nuevos-orto-unpaid" style="font-size: 8pt; color: #475569; margin-top: 2px; font-weight: 500;">
+                                    Sin costo (S/ 0): 0 | Proyección (S/ 300 c/u): S/ 0.00
+                                </div>
+                            </td>
+                            <td class="kpi-value text-right" id="print-kpi-nuevos-orto">0</td>
+                        </tr>
+                        <tr class="kpi-total-row">
+                            <td class="kpi-label fw-bold">TOTAL DE PRODUCCIÓN:</td>
+                            <td class="kpi-value text-right fw-bold" id="print-kpi-total-produccion">S/ 0.00</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="report-section no-break mt-4">
+                <h3 class="print-section-title">Resumen de Caja</h3>
+                <table class="print-financial">
+                    <tr>
+                        <td>Ingresos en Efectivo:</td>
+                        <td class="text-right fw-bold" id="print-summary-cash">S/ 0.00</td>
+                    </tr>
+                    <tr>
+                        <td>Ingresos por Yape/Plin:</td>
+                        <td class="text-right fw-bold" id="print-summary-yape">S/ 0.00</td>
+                    </tr>
+                    <tr class="grand-total">
+                        <td>TOTAL GENERAL (PRODUCCIÓN):</td>
+                        <td class="text-right fw-bold" id="print-summary-grand-total">S/ 0.00</td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="print-signatures">
+                <div class="signature-box">
+                    <div class="signature-line"></div>
+                    <p id="print-sign-label-summary">Firma del Doctor</p>
+                    <p id="print-summary-sign-doctor-name" class="small-text"></p>
+                </div>
+                <div class="signature-box">
+                    <div class="signature-line"></div>
+                    <p>Firma de Recepción / Administración</p>
+                    <p class="small-text">Sello o Visto Bueno</p>
+                </div>
+            </div>
+            
+            <div class="print-footer">
+                <p>Reporte generado el <span id="print-summary-generation-date"></span></p>
+            </div>
+        </div>
+
+        <!-- FORMATO 3: REPORTE COMPARATIVO DE PERÍODOS (ANALÍTICAS) -->
+        <div id="print-analytics-summary-report" class="hidden">
+            <div class="print-header">
+                <h1 id="print-analytics-clinic-name">CLÍNICA DENTAL</h1>
+                <h2 id="print-analytics-doctor-name">Dr. Nombre</h2>
+                <h3 id="print-analytics-office-number">Consultorio X</h3>
+            </div>
+            
+            <div class="print-title">
+                <h3>REPORTE COMPARATIVO DE INDICADORES Y PRODUCCIÓN</h3>
+                <p id="print-analytics-date-range">Comparativa de Períodos</p>
+            </div>
+
+            <div class="report-section" id="print-analytics-comparative-table-wrapper">
+                <!-- Dynamic Comparative Table injected by JS -->
+            </div>
+
+            <div class="print-signatures">
+                <div class="signature-box">
+                    <div class="signature-line"></div>
+                    <p id="print-sign-label-analytics">Firma del Doctor</p>
+                    <p id="print-analytics-sign-doctor-name" class="small-text"></p>
+                </div>
+                <div class="signature-box">
+                    <div class="signature-line"></div>
+                    <p>Firma de Recepción / Administración</p>
+                    <p class="small-text">Sello o Visto Bueno</p>
+                </div>
+            </div>
+            
+            <div class="print-footer">
+                <p>Reporte generado el <span id="print-analytics-generation-date"></span></p>
+            </div>
+        </div>
+    </div>
+
+    <script src="config.js?v=online-1"></script>
+    <script src="cloud-auth.js?v=online-1"></script>
+    <script src="app.js?v=online-1"></script>
+</body>
+</html>
